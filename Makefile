@@ -17,6 +17,9 @@ install-dev:
 
 test-dev:
 	./build_dev/wholth_tests --gtest_color=no --gtest_filter=$(TEST_CASE)
+
+test-all:
+	./build_dev/wholth_tests
 # ~DEV
 
 # RELEASE
