@@ -201,6 +201,7 @@ if (DEFINED WHOLTH_STANDALONE)
         tests/wholth/sql_statements/exercise_log_update.cpp
         tests/wholth/sql_statements/exercise_log_delete.cpp
         tests/wholth/sql_statements/exercise_body_part_insert.cpp
+        tests/wholth/sql_statements/food_select.cpp
         # tests/wholth/c/entity_manager/update_food.cpp
         # tests/wholth/c/entity_manager/update_important_nutrients.cpp
         # tests/wholth/c/entity_manager/update_ingredient.cpp

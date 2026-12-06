@@ -1,0 +1,74 @@
+-- wholth_exec_stmt_Task_SELECT
+-- limit
+-- ?1;INT;
+-- page zero-based
+-- ?2;INT;
+-- locale id
+-- ?3;INT;
+-- title
+-- ?4;TEXT;
+WITH
+top_nutrients(value, recipe_id, position) AS NOT MATERIALIZED (
+    SELECT
+        fn.value || ' ' || COALESCE(n.unit, ''),
+        fn.food_id,
+        n.position
+    FROM food_nutrient fn
+    LEFT JOIN nutrient n
+        ON n.id = fn.nutrient_id
+    ORDER BY n.position ASC
+),
+accumulated_list AS (
+    SELECT
+        f.id AS id,
+        fl_fts5.title AS title,
+        seconds_to_readable_time(rs.seconds) AS prepartion_time,
+        COALESCE(tp.value, '[N/A]') AS top_nutrient,
+        CASE WHEN fl.locale_id <> ?3
+        -- CASE WHEN fl.locale_id <> 2
+            THEN NULL
+            ELSE fl.locale_id
+        END AS locale_id,
+        f.created_at AS created_at,
+        -- fl_fts5.description AS description
+        COALESCE(rs.ingredients_mass, 0) AS ingredients_mass,
+        rank
+    FROM food f
+    LEFT JOIN recipe_step rs
+        ON rs.recipe_id = f.id
+    INNER JOIN food_localisation fl
+        ON fl.food_id = f.id
+    INNER JOIN food_localisation_fts5 fl_fts5
+        ON fl_fts5.rowid = fl.fl_fts5_rowid
+    LEFT JOIN top_nutrients tp
+        ON tp.recipe_id = f.id
+            AND tp.position = 10
+    -- {{title}}:(some_title)
+    -- WHERE food_localisation_fts5 MATCH '{title} : (raw* OR appl*)'
+    -- WHERE food_localisation_fts5 MATCH '{title} : (слив* масло*)'
+    -- WHERE food_localisation_fts5 MATCH '{title} : NEAR(raw* apple*, 10)'
+    WHERE food_localisation_fts5 MATCH ?4
+),
+partitioned_list AS (
+    SELECT
+        al.*,
+        row_number() OVER (
+            PARTITION BY al.id
+            ORDER BY al.locale_id ASC NULLS LAST
+        ) AS rn
+    FROM accumulated_list al
+),
+the_list AS (
+    SELECT id, title, prepartion_time, top_nutrient, ingredients_mass
+    FROM partitioned_list
+    WHERE rn = 1
+    ORDER by rank
+)
+SELECT COUNT(the_list.id), NULL, NULL, NULL, NULL FROM the_list
+UNION ALL
+SELECT * FROM (
+    SELECT *
+    FROM the_list
+    LIMIT ?1
+    OFFSET ?2 * ?1
+)
