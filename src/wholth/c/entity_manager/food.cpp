@@ -106,8 +106,8 @@ std::string_view trim_and_replace_ws(std::string& str)
 }
 
 extern "C" auto wholth_em_food_insert(
-    wholth_Food* const food,
-    wholth_StringView locale_id,
+    wholth_Food* const   food,
+    wholth_StringView    locale_id,
     wholth_Buffer* const buffer) -> wholth_Error
 {
     if (nullptr == buffer)
@@ -132,17 +132,23 @@ extern "C" auto wholth_em_food_insert(
     }
 
     std::string title_copy{food->title.data, food->title.size};
-    auto title_trimmed = trim_and_replace_ws(title_copy);
+    auto        title_trimmed = trim_and_replace_ws(title_copy);
 
     if (title_trimmed.empty())
     {
         return ec_to_error(Code::FOOD_NULL_TITLE, buffer);
     }
 
+    auto _calibrated_mass = to_string_view(food->calibrated_mass);
+
     const std::string now = current_time_and_date();
 
     std::string result_id;
-    bind_t bind_now{now, sqlw::Type::SQL_TEXT};
+    bind_t      bind_now{now, sqlw::Type::SQL_TEXT};
+    bind_t      bind_calibrated_mass{
+        _calibrated_mass,
+        _calibrated_mass.empty() ? sqlw::Type::SQL_NULL
+                                      : sqlw::Type::SQL_DOUBLE};
     bind_t bind_locale_id{_locale_id, sqlw::Type::SQL_INT};
     bind_t bind_title{title_trimmed, sqlw::Type::SQL_TEXT};
     bind_t bind_description{
@@ -178,8 +184,9 @@ extern "C" auto wholth_em_food_insert(
         return ec_to_error(wholth_em_food_Code_DUPLICATE_ENTRY, buffer);
     }
 
-    const std::array<bind_t, 4> params{{
+    const std::array<bind_t, 5> params{{
         bind_now,
+        bind_calibrated_mass,
 
         bind_title,
         bind_description,
@@ -191,8 +198,8 @@ extern "C" auto wholth_em_food_insert(
         R"sql(
         CREATE TEMP TABLE IF NOT EXISTS vars (id,value);
 
-        INSERT INTO food (created_at)
-            VALUES (?1);
+        INSERT INTO food (created_at, calibrated_mass)
+            VALUES (?1, ?2);
         INSERT INTO vars VALUES ('food_id', last_insert_rowid());
 
         INSERT INTO food_localisation_fts5 (title, description)
@@ -224,8 +231,8 @@ extern "C" auto wholth_em_food_insert(
 
 extern "C" auto wholth_em_food_update(
     const wholth_Food* const food,
-    wholth_StringView locale_id,
-    wholth_Buffer* const buffer) -> wholth_Error
+    wholth_StringView        locale_id,
+    wholth_Buffer* const     buffer) -> wholth_Error
 {
     if (nullptr == buffer)
     {
@@ -286,10 +293,23 @@ extern "C" auto wholth_em_food_update(
     const bind_t bind_title{
         title_trimmed,
         skip_title ? sqlw::Type::SQL_NULL : sqlw::Type::SQL_TEXT};
+
+    auto skip_description =
+        nullptr == food->description.data || 0 >= food->description.size;
+
     const bind_t bind_description{
         to_string_view(food->description),
-        nullptr == food->description.data ? sqlw::Type::SQL_NULL
-                                          : sqlw::Type::SQL_TEXT};
+        skip_description ? sqlw::Type::SQL_NULL : sqlw::Type::SQL_TEXT};
+
+    std::string_view calibrated_mass{};
+    auto skip_calibrated_mass = nullptr == food->calibrated_mass.data ||
+                                0 >= food->calibrated_mass.size;
+    bind_t bind_calibrated_mass{calibrated_mass, sqlw::Type::SQL_NULL};
+    if (!skip_calibrated_mass)
+    {
+        calibrated_mass = to_string_view(food->calibrated_mass);
+        bind_calibrated_mass = {calibrated_mass, sqlw::Type::SQL_DOUBLE};
+    }
 
     if (rowid.empty())
     {
@@ -302,6 +322,9 @@ extern "C" auto wholth_em_food_update(
 
             {food_id, sqlw::Type::SQL_INT},
             {_locale_id, sqlw::Type::SQL_INT},
+
+            {food_id, sqlw::Type::SQL_INT},
+            bind_calibrated_mass,
         }};
     }
     else
@@ -317,6 +340,9 @@ extern "C" auto wholth_em_food_update(
             {food_id, sqlw::Type::SQL_INT},
             {_locale_id, sqlw::Type::SQL_INT},
             {rowid, sqlw::Type::SQL_INT},
+
+            {food_id, sqlw::Type::SQL_INT},
+            bind_calibrated_mass,
         }};
     }
 
@@ -339,13 +365,18 @@ extern "C" auto wholth_em_food_update(
 
         "UPDATE food_localisation "
         "SET fl_fts5_rowid = {1} "
-        "WHERE food_id = ?1 AND locale_id = ?2 ";
+        "WHERE food_id = ?1 AND locale_id = ?2 "
+
+        " {2} ";
     sqlw::Transaction t{&db::connection()};
     ec =
         t(fmt::format(
               sql,
               rowid.empty() ? sql_insert_fts5 : sql_update_fts5,
-              rowid.empty() ? "last_insert_rowid()" : "?3"),
+              rowid.empty() ? "last_insert_rowid()" : "?3",
+              skip_calibrated_mass
+                  ? ""
+                  : "; UPDATE food SET calibrated_mass = ?2 WHERE id = ?1"),
           params);
 
     if (sqlw::status::Condition::OK != ec)
@@ -358,7 +389,7 @@ extern "C" auto wholth_em_food_update(
 
 extern "C" auto wholth_em_food_delete(
     const wholth_Food* const food,
-    wholth_Buffer* const buffer) -> wholth_Error
+    wholth_Buffer* const     buffer) -> wholth_Error
 {
     if (nullptr == buffer)
     {

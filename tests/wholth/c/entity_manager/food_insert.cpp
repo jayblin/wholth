@@ -1,3 +1,4 @@
+#include "assert.hpp"
 #include "db/db.hpp"
 #include "fmt/core.h"
 #include "helpers.hpp"
@@ -29,53 +30,92 @@ static std::string find_kale(sqlw::Connection& con)
         "ON fl.fl_fts5_rowid = fl_fts5.rowid "
         "WHERE food_localisation_fts5 MATCH '{title}:kale'",
         [&](auto e) { kale_count = e.column_value; });
+
     return kale_count;
 }
 
 TEST_F(Test_wholth_em_food_insert, when_good_case)
 {
-    std::vector<std::tuple<std::string_view, std::string_view>> titles{{
-        {" Tomator   ", "Tomator"},
-        {" Tomator-22   ", "Tomator-22"},
-        {"B 23 (tasty)", "B 23 (tasty)"},
-        {"\tB\n24\f(\rtasty\v)\n\t", "B 24 ( tasty )"},
+    struct Case
+    {
+        std::string_view title;
+        std::string_view title_expected;
+        std::string_view calibrated_mass;
+        std::string_view calibrated_mass_expected;
+    };
+    std::vector<Case> cases{{
+        {
+            .title = " Tomator   ",
+            .title_expected = "Tomator",
+        },
+        {
+            .title = " Tomator-22   ",
+            .title_expected = "Tomator-22",
+        },
+        {
+            .title = "B 23 (tasty)",
+            .title_expected = "B 23 (tasty)",
+        },
+        {
+            .title = "\tB\n24\f(\rtasty\v)\n\t",
+            .title_expected = "B 24 ( tasty )",
+        },
+        {
+            .title = " Tomator-3   ",
+            .title_expected = "Tomator-3",
+            .calibrated_mass = "",
+            .calibrated_mass_expected = "",
+        },
+        {
+            .title = " Tomator-4   ",
+            .title_expected = "Tomator-4",
+            .calibrated_mass = "44.3",
+            .calibrated_mass_expected = "44.3",
+        },
     }};
 
-    for (const auto& title : titles)
+    for (const auto& _case : cases)
     {
-        auto& con = db::connection();
+        auto&       con = db::connection();
         wholth_Food food = wholth_entity_food_init();
         food.id = wtsv("22");
-        food.title = wtsv(std::get<0>(title));
+        food.title = wtsv(_case.title);
         food.description = wtsv("A red thing");
+
+        if (!_case.calibrated_mass.empty())
+        {
+            food.calibrated_mass = wtsv(_case.calibrated_mass);
+        }
 
         auto buff = wholth_buffer_ring_pool_element();
         auto err = wholth_em_food_insert(&food, wtsv("2"), buff);
 
-        ASSERT_WHOLTH_OK(err, "#A");
+        ASSERT_ERR_OK2(err, "#A");
 
         std::error_code ec = wholth::entity_manager::food::Code(err.code);
         ASSERT_TRUE(wholth::entity_manager::food::Code::OK == ec) << ec;
         ASSERT_STRNE2("22", wfsv(food.id));
 
         sqlw::Statement stmt{&db::connection()};
-        std::string id{"bogus"};
+        std::string     id{"bogus"};
 
-        astmt(
+        ASSERT_STMT_OK(
             con,
             fmt::format("SELECT id FROM food WHERE id = {}", wfsv(food.id)),
             [&](auto e) { id = e.column_value; });
         ASSERT_STREQ3(wfsv(food.id), id);
 
         std::string cur_title{"bogus"};
+        std::string cur_calibrated_mass{"bogus"};
         std::string cur_description{"bogus"};
-        astmt(
+        ASSERT_STMT_OK(
             con,
             fmt::format(
-                "SELECT title, description "
+                "SELECT title, description, calibrated_mass "
                 "FROM food_localisation "
                 "INNER JOIN food_localisation_fts5 fl_fts5 "
                 " ON fl_fts5.rowid = fl_fts5_rowid "
+                "INNER JOIN food f ON f.id = food_id "
                 "WHERE food_id = {} AND locale_id = 2",
                 wfsv(food.id)),
             [&](auto e) {
@@ -83,13 +123,23 @@ TEST_F(Test_wholth_em_food_insert, when_good_case)
                 {
                     cur_title = e.column_value;
                 }
+                else if (e.column_name == "calibrated_mass")
+                {
+                    cur_calibrated_mass = e.column_value;
+                }
                 else
                 {
                     cur_description = e.column_value;
                 }
             });
 
-        ASSERT_STREQ3(std::get<1>(title), cur_title);
+        ASSERT_STREQ3(_case.title_expected, cur_title);
+        ASSERT_STREQ3(
+            _case.calibrated_mass_expected.empty()
+                ? ""
+                : _case.calibrated_mass_expected,
+            cur_calibrated_mass);
+        // ASSERT_STREQ3(_case.calibrated_mass_expected, cur_calibrated_mass);
         ASSERT_STREQ2("A red thing", cur_description);
     }
 }
@@ -98,9 +148,9 @@ TEST_F(Test_wholth_em_food_insert, when_duplicate)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -116,13 +166,13 @@ TEST_F(Test_wholth_em_food_insert, when_duplicate)
     auto buff = wholth_buffer_ring_pool_element();
     auto err = wholth_em_food_insert(&food, wtsv("1"), buff);
 
-    ASSERT_WHOLTH_NOK(err, "#A");
+    ASSERT_ERR_NOK2(err, "#A");
 
     ec = wholth::entity_manager::food::Code(err.code);
     ASSERT_TRUE(wholth::entity_manager::food::Code::OK != ec) << ec;
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)
@@ -135,9 +185,9 @@ TEST_F(Test_wholth_em_food_insert, when_duplicate_in_different_locale)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -153,10 +203,10 @@ TEST_F(Test_wholth_em_food_insert, when_duplicate_in_different_locale)
     auto buff = wholth_buffer_ring_pool_element();
     auto err = wholth_em_food_insert(&food, wtsv("2"), buff);
 
-    ASSERT_WHOLTH_OK(err, "#A");
+    ASSERT_ERR_OK2(err, "#A");
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)
@@ -168,9 +218,9 @@ TEST_F(Test_wholth_em_food_insert, when_food_is_nullptr)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -195,7 +245,7 @@ TEST_F(Test_wholth_em_food_insert, when_food_is_nullptr)
     ASSERT_TRUE(wholth::entity_manager::food::Code::FOOD_NULL == ec) << ec;
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)
@@ -208,9 +258,9 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_null)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -222,7 +272,7 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_null)
     auto buff = wholth_buffer_ring_pool_element();
     auto err = wholth_em_food_insert(&food, wtsv("1"), buff);
 
-    ASSERT_WHOLTH_NOK(err, "#A");
+    ASSERT_ERR_NOK2(err, "#A");
 
     ec = wholth::entity_manager::food::Code(err.code);
     ASSERT_TRUE(wholth::entity_manager::food::Code::OK != ec) << ec;
@@ -230,7 +280,7 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_null)
         << ec;
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)
@@ -250,9 +300,9 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_bad)
     }};
     for (const auto title : titles)
     {
-        std::string original_count;
+        std::string     original_count;
         std::error_code ec;
-        astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+        ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
             original_count = e.column_value;
         });
         ASSERT_TRUE(original_count.size() > 0)
@@ -265,7 +315,7 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_bad)
         auto buff = wholth_buffer_ring_pool_element();
         auto err = wholth_em_food_insert(&food, wtsv("1"), buff);
 
-        ASSERT_WHOLTH_NOK(err, "#A");
+        ASSERT_ERR_NOK2(err, "#A");
 
         ec = wholth::entity_manager::food::Code(err.code);
         ASSERT_TRUE(wholth::entity_manager::food::Code::OK != ec) << ec;
@@ -273,7 +323,7 @@ TEST_F(Test_wholth_em_food_insert, when_title_is_bad)
             << ec;
 
         std::string new_count;
-        astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+        ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
             new_count = e.column_value;
         });
         ASSERT_TRUE(new_count.size() > 0)
@@ -287,9 +337,9 @@ TEST_F(Test_wholth_em_food_insert, when_description_is_null)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -301,10 +351,10 @@ TEST_F(Test_wholth_em_food_insert, when_description_is_null)
     auto buff = wholth_buffer_ring_pool_element();
     auto err = wholth_em_food_insert(&food, wtsv("1"), buff);
 
-    ASSERT_WHOLTH_OK(err, "#A");
+    ASSERT_ERR_OK2(err, "#A");
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)
@@ -313,7 +363,7 @@ TEST_F(Test_wholth_em_food_insert, when_description_is_null)
 
     std::string title{"bogus"};
     std::string description{"bogus"};
-    astmt(
+    ASSERT_STMT_OK(
         con,
         fmt::format(
             "SELECT title, description "
@@ -342,9 +392,9 @@ TEST_F(Test_wholth_em_food_insert, when_null_buffer)
 {
     auto& con = db::connection();
 
-    std::string original_count;
+    std::string     original_count;
     std::error_code ec;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         original_count = e.column_value;
     });
     ASSERT_TRUE(original_count.size() > 0)
@@ -368,12 +418,12 @@ TEST_F(Test_wholth_em_food_insert, when_null_buffer)
     // auto buff = wholth_buffer_create();
     auto err = wholth_em_food_insert(&food, wtsv("1"), nullptr);
 
-    ASSERT_WHOLTH_NOK(err, "#A");
+    ASSERT_ERR_NOK2(err, "#A");
     ec = wholth::entity_manager::food::Code(err.code);
     ASSERT_TRUE(wholth::entity_manager::food::Code::OK != ec) << ec;
 
     std::string new_count;
-    astmt(con, "SELECT COUNT(id) FROM food", [&](auto e) {
+    ASSERT_STMT_OK(con, "SELECT COUNT(id) FROM food", [&](auto e) {
         new_count = e.column_value;
     });
     ASSERT_TRUE(new_count.size() > 0)

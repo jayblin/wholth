@@ -1,0 +1,1 @@
+ALTER TABLE food ADD COLUMN calibrated_mass REAL DEFAULT NULL

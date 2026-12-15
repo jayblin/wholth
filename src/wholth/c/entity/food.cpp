@@ -9,5 +9,6 @@ wholth_Food wholth_entity_food_init()
         .top_nutrient = wholth_StringView_default,
         .ingredients_mass_g = wholth_StringView_default,
         .description = wholth_StringView_default,
+        .calibrated_mass = wholth_StringView_default,
     };
 }

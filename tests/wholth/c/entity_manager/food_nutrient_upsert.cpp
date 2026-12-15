@@ -1,3 +1,4 @@
+#include "assert.hpp"
 #include "db/db.hpp"
 #include "fmt/core.h"
 #include "helpers.hpp"
@@ -21,11 +22,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_new_nutrient)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     // wholth_Food food{
     //     .id = wtsv("999999"),
@@ -48,7 +49,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_new_nutrient)
         << err.code << wfsv(err.message);
 
     std::stringstream ss;
-    astmt(
+    ASSERT_STMT_OK(
         con,
         "SELECT food_id, nutrient_id, value FROM food_nutrient "
         "WHERE food_id = 999999 ORDER BY nutrient_id DESC",
@@ -60,11 +61,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_existing_nutrient)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     // wholth_Food food{
     //     .id = wtsv("999999"),
@@ -90,7 +91,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_existing_nutrient)
         << err.code << wfsv(err.message);
 
     std::stringstream ss;
-    astmt(
+    ASSERT_STMT_OK(
         con,
         "SELECT food_id, nutrient_id, value FROM food_nutrient "
         "WHERE food_id = 999999",
@@ -102,11 +103,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_food_is_null)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     // // wholth_Food food{
     // //     .id = wtsv("999999"),
@@ -132,7 +133,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_food_is_null)
     ASSERT_EQ(wholth::entity_manager::food::Code::FOOD_NULL, ec) << ec;
 
     std::stringstream ss;
-    astmt(
+    ASSERT_STMT_OK(
         con,
         "SELECT food_id, nutrient_id, value FROM food_nutrient "
         "WHERE food_id = 999999",
@@ -144,11 +145,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_nutrient_is_null)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     // wholth_Food food{
     //     .id = wtsv("999999"),
@@ -173,7 +174,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_nutrient_is_null)
     ASSERT_EQ(wholth::entity_manager::nutrient::Code::NUTRIENT_NULL, ec) << ec;
 
     std::stringstream ss;
-    astmt(
+    ASSERT_STMT_OK(
         con,
         "SELECT food_id, nutrient_id, value FROM food_nutrient "
         "WHERE food_id = 999999",
@@ -185,11 +186,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_nutrient_id_is_bogus)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     wholth_Food food = wholth_entity_food_init();
     food.id = wtsv("999999");
@@ -220,7 +221,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_nutrient_id_is_bogus)
             << idx << ec;
 
         std::stringstream ss;
-        astmt(
+        ASSERT_STMT_OK(
             con,
             "SELECT food_id, nutrient_id, value FROM food_nutrient "
             "WHERE food_id = 999999",
@@ -234,11 +235,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_food_id_is_bogus)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     wholth_Nutrient nutr = wholth_entity_nutrient_init();
     nutr.id = wtsv("1009");
@@ -270,7 +271,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_food_id_is_bogus)
             << idx << ec;
 
         std::stringstream ss;
-        astmt(
+        ASSERT_STMT_OK(
             con,
             "SELECT food_id, nutrient_id, value FROM food_nutrient "
             "WHERE food_id = 999999",
@@ -283,11 +284,11 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_buffer_is_nullptr)
 {
     auto& con = db::connection();
 
-    astmt(con, "INSERT INTO food VALUES (999999,'2010-01-01')");
-    astmt(
+    ASSERT_STMT_OK(con, "INSERT INTO food VALUES (999999,'2010-01-01',NULL)", [](auto){});
+    ASSERT_STMT_OK(
         con,
         "INSERT INTO food_nutrient "
-        "VALUES (999999,1009,343)");
+        "VALUES (999999,1009,343)", [](auto){});
 
     wholth_Food food = wholth_entity_food_init();
     food.id = wtsv("999999");
@@ -304,7 +305,7 @@ TEST_F(Test_wholth_em_food_nutrient_upsert, when_buffer_is_nullptr)
     ASSERT_NE(wholth::entity_manager::nutrient::Code::OK, ec) << ec;
 
     std::stringstream ss;
-    astmt(
+    ASSERT_STMT_OK(
         con,
         "SELECT food_id, nutrient_id, value FROM food_nutrient "
         "WHERE food_id = 999999",

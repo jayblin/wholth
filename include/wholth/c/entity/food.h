@@ -27,6 +27,7 @@ extern "C"
         wholth_StringView top_nutrient;
         wholth_StringView ingredients_mass_g;
         wholth_StringView description;
+        wholth_StringView calibrated_mass;
     } wholth_Food;
 
     wholth_Food wholth_entity_food_init();
