@@ -65,7 +65,6 @@ add_library(
     # src/wholth/context.cpp
     src/wholth/entity_manager/ingredient.cpp
     src/wholth/entity_manager/nutrient.cpp
-    # src/wholth/entity_manager/update_important_nutrients.cpp
     src/wholth/pagination.cpp
     src/wholth/status.cpp
     src/wholth/utils/length_container.cpp
@@ -178,7 +177,6 @@ if (DEFINED WHOLTH_STANDALONE)
         tests/wholth/c/entity_manager/ingredient_insert.cpp
         tests/wholth/c/entity_manager/ingredient_update.cpp
         tests/wholth/c/entity_manager/food_nutrient_upsert.cpp
-        tests/wholth/c/entity_manager/food_nutrient_update_important.cpp
         tests/wholth/c/entity_manager/consumption_log_delete.cpp
         tests/wholth/c/entity_manager/consumption_log_insert.cpp
         tests/wholth/c/entity_manager/consumption_log_update.cpp
@@ -202,10 +200,7 @@ if (DEFINED WHOLTH_STANDALONE)
         tests/wholth/sql_statements/exercise_log_delete.cpp
         tests/wholth/sql_statements/exercise_body_part_insert.cpp
         tests/wholth/sql_statements/food_select.cpp
-        # tests/wholth/c/entity_manager/update_food.cpp
-        # tests/wholth/c/entity_manager/update_important_nutrients.cpp
-        # tests/wholth/c/entity_manager/update_ingredient.cpp
-        # tests/wholth/c/entity_manager/upsert_food_nutrient.cpp
+        tests/wholth/sql_statements/food_nutrients_recalc.cpp
     )
 
     target_link_libraries(

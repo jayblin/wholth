@@ -27,9 +27,6 @@ extern "C"
     // wholth_Error wholth_em_update_food_nutrient(
     //     const wholth_Food*,
     //     const wholth_Nutrient*);
-    wholth_Error wholth_em_food_nutrient_update_important(
-        const wholth_Food* const,
-        wholth_Buffer* const);
 
 #ifdef __cplusplus
 }
