@@ -6,6 +6,7 @@
 #include "sqlw/statement.hpp"
 #include "wholth/c/buffer.h"
 #include "wholth/c/error.h"
+#include "wholth/c/exec_stmt.h"
 #include "wholth/c/pages/utils.h"
 #include "wholth/c/string_view.h"
 #include <gtest/gtest.h>
@@ -131,6 +132,15 @@ struct PageWrap
     ~PageWrap()
     {
         wholth_pages_del(handle);
+    }
+};
+
+struct Bindable
+{
+    wholth_exec_stmt_Bindable v;
+    Bindable(std::string_view sv)
+    {
+        this->v = {wtsv(sv)};
     }
 };
 

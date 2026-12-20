@@ -185,15 +185,6 @@ class Test_wholth_sql_statements_food_nutrient_recalc
     }
 };
 
-struct Bindable
-{
-    wholth_exec_stmt_Bindable v;
-    Bindable(std::string_view sv)
-    {
-        this->v = {wtsv(sv)};
-    }
-};
-
 TEST_F(
     Test_wholth_sql_statements_food_nutrient_recalc,
     should_recalculate_based_on_ingredients)
