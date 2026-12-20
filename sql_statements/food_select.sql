@@ -23,10 +23,7 @@ top_nutrients(value, recipe_id, position) AS NOT MATERIALIZED (
 text_search AS (
     SELECT
         fl.food_id      AS food_id
-        -- fl.title        AS title
-        -- fl_fts5.rowid   AS rowid
     FROM food_localisation fl
-        -- ON fl.food_id = f.id
     INNER JOIN food_localisation_fts5 fl_fts5
         ON fl_fts5.rowid = fl.fl_fts5_rowid
     -- {{title}}:(some_title)
@@ -37,17 +34,20 @@ text_search AS (
 ),
 accumulated_list AS (
     SELECT
-        f.id AS id,
-        fl_fts5.title AS title,
-        seconds_to_readable_time(rs.seconds) AS prepartion_time,
-        COALESCE(tp.value, '[N/A]') AS top_nutrient,
+        f.id            AS id,
+        fl_fts5.title   AS title,
+        seconds_to_readable_time(rs.seconds)
+                        AS prepartion_time,
+        COALESCE(tp.value, '[N/A]')
+                        AS top_nutrient,
         CASE WHEN fl.locale_id <> ?3
             THEN NULL
             ELSE fl.locale_id
-        END AS locale_id,
-        f.created_at AS created_at,
-        -- fl_fts5.description AS description
-        COALESCE(rs.ingredients_mass, 0) AS ingredients_mass,
+        END             AS locale_id,
+        f.created_at    AS created_at,
+        COALESCE(rs.ingredients_mass, 0)
+                        AS ingredients_mass,
+        f.calibrated_mass,
         rank
     FROM food f
     LEFT JOIN recipe_step rs
@@ -59,22 +59,11 @@ accumulated_list AS (
     LEFT JOIN top_nutrients tp
         ON tp.recipe_id = f.id
             AND tp.position = 10
-    -- LEFT JOIN food_localisation_fts5 text_search
-    --     ON fl_fts5.rowid = text_search.rowid AND text_search MATCH ?4
     WHERE
         CASE
             WHEN ?4 IS NOT NULL THEN f.id IN (SELECT food_id FROM text_search)
             WHEN ?5 IS NOT NULL THEN f.id = ?5
         END
-        -- (?4 IS NULL OR (?4 IS NOT NULL AND food_localisation_fts5 MATCH ?4))
-        -- AND (?
-        -- (?5 IS NULL OR f.id = ?5)
-        -- AND (?4 IS NULL OR food_localisation_fts5 MATCH ?4)
-        -- AND (?4 IS NULL OR food_localisation_fts5 MATCH ?4)
-        -- AND (?4 IS NULL OR food_localisation_fts5 MATCH ?4)
-        -- ?4 IS NULL OR (?4 IS NOT NULL AND food_localisation_fts5 MATCH ?4)
-        -- ?4 IS NULL OR (?4 IS NOT NULL)
-        -- food_localisation_fts5 MATCH ?4 OR WHEN ?5 IS NOT NULL
 ),
 partitioned_list AS (
     SELECT
@@ -86,12 +75,12 @@ partitioned_list AS (
     FROM accumulated_list al
 ),
 the_list AS (
-    SELECT id, title, prepartion_time, top_nutrient, ingredients_mass
+    SELECT id, title, prepartion_time, top_nutrient, ingredients_mass, calibrated_mass
     FROM partitioned_list
     WHERE rn = 1
     ORDER by rank
 )
-SELECT COUNT(the_list.id), NULL, NULL, NULL, NULL FROM the_list
+SELECT COUNT(the_list.id), NULL, NULL, NULL, NULL, NULL FROM the_list
 UNION ALL
 SELECT * FROM (
     SELECT *
