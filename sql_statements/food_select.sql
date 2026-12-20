@@ -63,6 +63,7 @@ accumulated_list AS (
         CASE
             WHEN ?4 IS NOT NULL THEN f.id IN (SELECT food_id FROM text_search)
             WHEN ?5 IS NOT NULL THEN f.id = ?5
+            ELSE 1=1
         END
 ),
 partitioned_list AS (
